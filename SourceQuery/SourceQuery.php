@@ -174,7 +174,21 @@ class SourceQuery
 		}
 
 		$this->Socket->Write( self::A2A_PING );
-		$Buffer = $this->Socket->Read( );
+
+		try
+		{
+			$Buffer = $this->Socket->Read( );
+		}
+		catch( InvalidPacketException $Exception )
+		{
+			// Most modern servers ignore A2A_PING, so no reply is a failed ping rather than an error
+			if( $Exception->getCode( ) === InvalidPacketException::BUFFER_EMPTY )
+			{
+				return false;
+			}
+
+			throw $Exception;
+		}
 
 		return $Buffer->ReadByte( ) === self::A2A_ACK;
 	}

@@ -404,7 +404,6 @@ class QueryFlowTest extends TestableSocketTestCase
 	// Known bugs.
 
 	/** Most modern servers ignore A2A_PING, so an unanswered request is not an error. */
-	#[Group( 'known-bug' )]
 	public function testPingReturnsFalseWhenServerDoesNotAnswer( ) : void
 	{
 		try
