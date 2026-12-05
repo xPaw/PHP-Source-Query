@@ -509,7 +509,7 @@ class SourceQuery
 
 		if( $Type === self::S2C_CHALLENGE )
 		{
-			$this->Challenge = $Buffer->Read( 4 );
+			$this->Challenge = $this->ReadChallenge( $Buffer );
 
 			$this->Socket->Write( $Header, $Payload . $this->Challenge );
 			$Buffer = $this->Socket->Read( );
@@ -542,6 +542,23 @@ class SourceQuery
 	}
 
 	/**
+	 * Reads the 4 byte challenge from an S2C_CHALLENGE reply.
+	 *
+	 * @throws InvalidPacketException
+	 */
+	private function ReadChallenge( Buffer $Buffer ) : string
+	{
+		$Challenge = $Buffer->Read( 4 );
+
+		if( $Challenge === '' )
+		{
+			throw new InvalidPacketException( 'Challenge reply is too short.', InvalidPacketException::BUFFER_EMPTY );
+		}
+
+		return $Challenge;
+	}
+
+	/**
 	 * Get challenge (used for players/rules packets)
 	 *
 	 * @throws InvalidPacketException
@@ -566,7 +583,7 @@ class SourceQuery
 		{
 			case self::S2C_CHALLENGE:
 			{
-				$this->Challenge = $Buffer->Read( 4 );
+				$this->Challenge = $this->ReadChallenge( $Buffer );
 
 				return;
 			}

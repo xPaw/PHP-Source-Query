@@ -439,7 +439,6 @@ class QueryFlowTest extends TestableSocketTestCase
 	 * An S2C_CHALLENGE with fewer than 4 challenge bytes must make GetInfo( ) fail,
 	 * not store the short challenge as '' and repeat the request with it.
 	 */
-	#[Group( 'known-bug' )]
 	public function testShortChallengeInGetInfoMustThrow( ) : void
 	{
 		$this->Socket->Queue( self::ShortChallenge( ) );
@@ -462,7 +461,6 @@ class QueryFlowTest extends TestableSocketTestCase
 	 * The same short challenge through the GetChallenge( ) path used by
 	 * GetPlayers( ): A2S_PLAYER must not be sent with an empty challenge.
 	 */
-	#[Group( 'known-bug' )]
 	public function testShortChallengeInGetPlayersMustThrow( ) : void
 	{
 		$this->Socket->Queue( self::ShortChallenge( ) );
