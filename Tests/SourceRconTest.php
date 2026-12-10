@@ -460,6 +460,40 @@ class SourceRconTest extends \PHPUnit\Framework\TestCase
 		self::assertSame( $Body, $Query->Rcon( 'help' ) );
 	}
 
+	/**
+	 * Minecraft reads each request with a single read and drops the connection
+	 * when that read holds more than one packet, so the sentinel must not go out
+	 * together with the command.
+	 */
+	public function testMinecraftGetsTheSentinelInItsOwnRead( ) : void
+	{
+		$ChunkOne = self::Filler( 'M', 4096 );
+		$ChunkTwo = self::Filler( 'N', 1000 );
+
+		$Query = $this->ConnectAndAuthorize(
+		[
+			[
+				[ 'type' => SourceQuery::SERVERDATA_AUTH_RESPONSE, 'id' => 'same' ],
+			],
+			[
+				[ 'type' => SourceQuery::SERVERDATA_RESPONSE_VALUE, 'id' => 'same', 'body' => $ChunkOne ],
+				[ 'type' => SourceQuery::SERVERDATA_RESPONSE_VALUE, 'id' => 'same', 'body' => $ChunkTwo ],
+			],
+			[
+				[ 'type' => SourceQuery::SERVERDATA_RESPONSE_VALUE, 'id' => 'same', 'body' => 'There are 0 of a max of 20 players online: ' ],
+			],
+		],
+		[
+			SourceQuery::SERVERDATA_REQUESTVALUE =>
+			[
+				[ 'type' => SourceQuery::SERVERDATA_RESPONSE_VALUE, 'id' => 'same', 'body' => 'Unknown request 0' ],
+			],
+		], null, true );
+
+		self::assertSame( $ChunkOne . $ChunkTwo, $Query->Rcon( 'help' ) );
+		self::assertSame( 'There are 0 of a max of 20 players online: ', $Query->Rcon( 'list' ) );
+	}
+
 	//
 	// Disconnect
 	//

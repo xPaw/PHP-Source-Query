@@ -87,6 +87,64 @@ function ReadExactly( $Client, int $Length ) : ?string
 }
 
 /**
+ * Reads one request: the size prefix, then exactly that many bytes. Null on
+ * EOF, timeout or an invalid size.
+ *
+ * @param resource $Client
+ */
+function ReadFramedRequest( $Client ) : ?string
+{
+	$Header = ReadExactly( $Client, 4 );
+
+	if( $Header === null )
+	{
+		return null;
+	}
+
+	$Unpacked = unpack( 'Vsize', $Header );
+
+	if( $Unpacked === false )
+	{
+		return null;
+	}
+
+	$Size = $Unpacked[ 'size' ];
+
+	if( !is_int( $Size ) || $Size < 8 || $Size > 1 << 20 )
+	{
+		return null;
+	}
+
+	return ReadExactly( $Client, $Size );
+}
+
+/**
+ * Reads one request the way the Minecraft server does: a single read of up to
+ * 1460 bytes, which has to hold exactly one packet. Null when it does not, and
+ * the server then drops the connection.
+ *
+ * @param resource $Client
+ */
+function ReadRequestInOneRead( $Client ) : ?string
+{
+	$Data = fread( $Client, 1460 );
+
+	if( $Data === false || strlen( $Data ) < 12 )
+	{
+		return null;
+	}
+
+	$Unpacked = unpack( 'Vsize', $Data );
+
+	if( $Unpacked === false || $Unpacked[ 'size' ] !== strlen( $Data ) - 4 )
+	{
+		return null;
+	}
+
+	return substr( $Data, 4 );
+}
+
+/**
  * Writes one scripted response. Returns false when the connection was closed.
  *
  * @param resource $Client
@@ -215,6 +273,8 @@ $ByType = is_array( $ByType ) ? $ByType : [];
 $Fallback = $ScriptData[ 'fallback' ] ?? null;
 $Fallback = is_array( $Fallback ) ? $Fallback : null;
 
+$OneReadPerRequest = ( $ScriptData[ 'oneReadPerRequest' ] ?? false ) === true;
+
 $ErrNo  = 0;
 $ErrStr = '';
 $Server = @stream_socket_server( 'tcp://127.0.0.1:0', $ErrNo, $ErrStr );
@@ -257,33 +317,25 @@ $StepIndex = 0;
 
 while( $Open && microtime( true ) < $Deadline )
 {
-	$Header = ReadExactly( $Client, 4 );
-
-	if( $Header === null )
-	{
-		break;
-	}
-
-	$Unpacked = unpack( 'Vsize', $Header );
-
-	if( $Unpacked === false )
-	{
-		break;
-	}
-
-	$Size = $Unpacked[ 'size' ];
-
-	if( !is_int( $Size ) || $Size < 8 || $Size > 1 << 20 )
-	{
-		break;
-	}
-
-	$Payload = ReadExactly( $Client, $Size );
+	$Payload = $OneReadPerRequest ? ReadRequestInOneRead( $Client ) : ReadFramedRequest( $Client );
 
 	if( $Payload === null )
 	{
 		break;
 	}
+
+	// Minecraft drops the connection when a single read holds more than one packet,
+	// so do the same when another request is already waiting behind this one
+	$Pending = [ $Client ];
+	$Write   = null;
+	$Except  = null;
+
+	if( stream_select( $Pending, $Write, $Except, 0 ) !== 0 )
+	{
+		break;
+	}
+
+	$Size = strlen( $Payload );
 
 	$Fields = unpack( 'Vid/Vtype', $Payload );
 

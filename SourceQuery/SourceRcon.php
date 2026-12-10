@@ -150,18 +150,16 @@ class SourceRcon extends BaseRcon
 	public function Command( string $Command ) : string
 	{
 		// A response can span several packets and nothing marks the last one.
-		// The server answers requests in order, so an empty SERVERDATA_REQUESTVALUE sent right behind the command
+		// The server answers requests in order, so an empty SERVERDATA_REQUESTVALUE sent behind the command
 		// is answered only once the whole response is out, and its request id tells us where the response ends.
 		// See https://developer.valvesoftware.com/wiki/Source_RCON_Protocol#Multiple-packet_Responses
 		$CommandID  = ++$this->RconRequestId;
 		$SentinelID = ++$this->RconRequestId;
 
-		$this->WriteRaw(
-			self::Pack( $CommandID, SourceQuery::SERVERDATA_EXECCOMMAND, $Command ) .
-			self::Pack( $SentinelID, SourceQuery::SERVERDATA_REQUESTVALUE, '' )
-		);
+		$this->WriteRaw( self::Pack( $CommandID, SourceQuery::SERVERDATA_EXECCOMMAND, $Command ) );
 
 		$Data = '';
+		$SentinelSent = false;
 
 		do
 		{
@@ -185,6 +183,15 @@ class SourceRcon extends BaseRcon
 			if( str_ends_with( $Packet, "\x00\x00" ) )
 			{
 				$Packet = substr( $Packet, 0, -2 );
+			}
+
+			// Minecraft reads one packet per socket read and drops the connection when the sentinel
+			// arrives together with the command, so it goes out once the server has read the command
+			if( !$SentinelSent )
+			{
+				$this->WriteRaw( self::Pack( $SentinelID, SourceQuery::SERVERDATA_REQUESTVALUE, '' ) );
+
+				$SentinelSent = true;
 			}
 
 			if( $RequestID !== $SentinelID )
