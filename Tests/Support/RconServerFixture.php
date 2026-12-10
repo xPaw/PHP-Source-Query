@@ -24,12 +24,12 @@ trait RconServerFixture
 	 * @param ?array<int, array<int, array<string, mixed>>> $ByType
 	 * @param ?array<int, array<string, mixed>>             $Fallback
 	 */
-	protected function ConnectQuery( array $Script, ?array $ByType = null, ?array $Fallback = null ) : SourceQuery
+	protected function ConnectQuery( array $Script, ?array $ByType = null, ?array $Fallback = null, bool $OneReadPerRequest = false ) : SourceQuery
 	{
 		$this->RconServer = new FakeRconServer( );
 
 		$Query = new SourceQuery( );
-		$Query->Connect( '127.0.0.1', $this->RconServer->Start( $Script, $ByType, $Fallback ), 2 );
+		$Query->Connect( '127.0.0.1', $this->RconServer->Start( $Script, $ByType, $Fallback, $OneReadPerRequest ), 2 );
 
 		$this->Query = $Query;
 
@@ -44,9 +44,9 @@ trait RconServerFixture
 	 * @param ?array<int, array<int, array<string, mixed>>> $ByType
 	 * @param ?array<int, array<string, mixed>>             $Fallback
 	 */
-	protected function ConnectAndAuthorize( array $Script, ?array $ByType = null, ?array $Fallback = null ) : SourceQuery
+	protected function ConnectAndAuthorize( array $Script, ?array $ByType = null, ?array $Fallback = null, bool $OneReadPerRequest = false ) : SourceQuery
 	{
-		$Query = $this->ConnectQuery( $Script, $ByType, $Fallback );
+		$Query = $this->ConnectQuery( $Script, $ByType, $Fallback, $OneReadPerRequest );
 		$Query->SetRconPassword( self::Password );
 
 		return $Query;

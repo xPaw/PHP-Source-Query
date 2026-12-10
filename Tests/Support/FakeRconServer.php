@@ -82,10 +82,11 @@ class FakeRconServer
 	 * @param array<int, array<int, array<string, mixed>>>  $Script   One entry per received request; each entry is a list of response specs.
 	 * @param ?array<int, array<int, array<string, mixed>>> $ByType   Responses keyed by request type; a matching request is answered from here and does not consume a positional step. Defaults to the engine's answer to the sentinel that ends a multi-packet response.
 	 * @param ?array<int, array<string, mixed>>             $Fallback Responses used for any request beyond the end of $Script.
+	 * @param bool                                          $OneReadPerRequest Read each request the way the Minecraft server does: a single read that has to hold exactly one packet, or the connection is dropped.
 	 *
 	 * @return int The TCP port the fake server listens on.
 	 */
-	public function Start( array $Script, ?array $ByType = null, ?array $Fallback = null ) : int
+	public function Start( array $Script, ?array $ByType = null, ?array $Fallback = null, bool $OneReadPerRequest = false ) : int
 	{
 		if( $this->Process !== null )
 		{
@@ -116,9 +117,10 @@ class FakeRconServer
 
 		$Json = json_encode(
 		[
-			'steps'    => $Script,
-			'byType'   => $ByType,
-			'fallback' => $Fallback,
+			'steps'             => $Script,
+			'byType'            => $ByType,
+			'fallback'          => $Fallback,
+			'oneReadPerRequest' => $OneReadPerRequest,
 		] );
 
 		if( $Json === false )
