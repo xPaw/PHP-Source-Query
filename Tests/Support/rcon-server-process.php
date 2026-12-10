@@ -285,6 +285,17 @@ while( $Open && microtime( true ) < $Deadline )
 		break;
 	}
 
+	// Minecraft drops the connection when a single read holds more than one packet,
+	// so do the same when another request is already waiting behind this one
+	$Pending = [ $Client ];
+	$Write   = null;
+	$Except  = null;
+
+	if( stream_select( $Pending, $Write, $Except, 0 ) !== 0 )
+	{
+		break;
+	}
+
 	$Fields = unpack( 'Vid/Vtype', $Payload );
 
 	if( $Fields === false )
